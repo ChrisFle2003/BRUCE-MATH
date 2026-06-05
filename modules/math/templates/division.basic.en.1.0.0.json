@@ -1,0 +1,14 @@
+{
+  "template_id": "TPL.MATH.DIVISION.BASIC.EN.001",
+  "version": "1.0.0",
+  "language": "en",
+  "subject": "math",
+  "topic": "division",
+  "slots": [
+    "a",
+    "b",
+    "result"
+  ],
+  "text": "{a} divided by {b} equals {result}.",
+  "status": "active"
+}

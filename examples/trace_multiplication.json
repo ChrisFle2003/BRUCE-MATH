@@ -1,0 +1,41 @@
+{
+  "trace_id": "TRACE-EXAMPLE-001",
+  "timestamp": "2026-05-31T00:00:00+02:00",
+  "input": "Was ist 2 mal 5?",
+  "language": {
+    "detected": "de",
+    "confidence": 0.99
+  },
+  "subject": {
+    "detected": "math",
+    "confidence": 1.0
+  },
+  "intent": {
+    "detected": "calculate",
+    "confidence": 1.0
+  },
+  "hierarchy_id": "school.math.arithmetic.multiplication",
+  "module": {
+    "id": "MATH.ARITH.MULTIPLICATION.001",
+    "version": "1.0.0"
+  },
+  "template": {
+    "id": "TPL.MATH.MULTIPLICATION.BASIC.001",
+    "version": "1.0.0"
+  },
+  "formula": {
+    "id": "MATH.ARITH.MULTIPLICATION.FORMULA.001",
+    "version": "1.0.0"
+  },
+  "slots": {
+    "a": 2,
+    "b": 5
+  },
+  "tool_call": {
+    "tool": "calculator",
+    "operation": "multiply",
+    "result": 10
+  },
+  "output": "2 mal 5 ergibt 10.",
+  "status": "success"
+}

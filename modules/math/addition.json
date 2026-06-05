@@ -1,0 +1,28 @@
+{
+  "id": "MATH.ARITH.ADDITION.001",
+  "version": "1.0.0",
+  "subject": "math",
+  "topic": "addition",
+  "language": "de",
+  "hierarchy_id": "school.math.arithmetic.addition",
+  "patterns": [
+    "plus",
+    "addiere",
+    "+"
+  ],
+  "slots": [
+    "a",
+    "b"
+  ],
+  "operation": "add",
+  "tool_required": "calculator",
+  "template_id": "TPL.MATH.ADDITION.BASIC.001",
+  "template_id_by_language": {
+    "de": "TPL.MATH.ADDITION.BASIC.001",
+    "en": "TPL.MATH.ADDITION.BASIC.EN.001"
+  },
+  "formula_id": "MATH.ARITH.ADDITION.FORMULA.001",
+  "formula_version": "1.0.0",
+  "status": "active",
+  "verification": "exact"
+}

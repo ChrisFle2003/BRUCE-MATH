@@ -1,0 +1,28 @@
+{
+  "id": "MATH.ARITH.SUBTRACTION.001",
+  "version": "1.0.0",
+  "subject": "math",
+  "topic": "subtraction",
+  "language": "de",
+  "hierarchy_id": "school.math.arithmetic.subtraction",
+  "patterns": [
+    "minus",
+    "subtrahiere",
+    "-"
+  ],
+  "slots": [
+    "a",
+    "b"
+  ],
+  "operation": "subtract",
+  "tool_required": "calculator",
+  "template_id": "TPL.MATH.SUBTRACTION.BASIC.001",
+  "template_id_by_language": {
+    "de": "TPL.MATH.SUBTRACTION.BASIC.001",
+    "en": "TPL.MATH.SUBTRACTION.BASIC.EN.001"
+  },
+  "formula_id": "MATH.ARITH.SUBTRACTION.FORMULA.001",
+  "formula_version": "1.0.0",
+  "status": "active",
+  "verification": "exact"
+}

@@ -1,0 +1,55 @@
+{
+  "subject": "math",
+  "intent": "known_solution_optimization",
+  "problem_id": "toy.proof.shortening.001",
+  "start": "A",
+  "target": "D",
+  "known_solution": [
+    {
+      "step_id": "S1",
+      "from": "A",
+      "to": "B",
+      "rule": "R_AB"
+    },
+    {
+      "step_id": "S2",
+      "from": "B",
+      "to": "C",
+      "rule": "R_BC"
+    },
+    {
+      "step_id": "S3",
+      "from": "C",
+      "to": "D",
+      "rule": "R_CD"
+    }
+  ],
+  "rewrite_rules": [
+    {
+      "rule_id": "R_AB",
+      "from": "A",
+      "to": "B"
+    },
+    {
+      "rule_id": "R_BC",
+      "from": "B",
+      "to": "C"
+    },
+    {
+      "rule_id": "R_CD",
+      "from": "C",
+      "to": "D"
+    },
+    {
+      "rule_id": "R_AC",
+      "from": "A",
+      "to": "C"
+    }
+  ],
+  "optimization_goal": "minimize_steps",
+  "limits": {
+    "max_steps": 5,
+    "max_paths": 100,
+    "max_visited_states": 1000
+  }
+}

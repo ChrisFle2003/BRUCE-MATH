@@ -1,0 +1,11 @@
+{
+  "formula_id": "MATH.ARITH.SUBTRACTION.FORMULA.001",
+  "version": "1.0.0",
+  "expression": "a - b",
+  "variables": {
+    "a": "Minuend",
+    "b": "Subtrahend"
+  },
+  "status": "active",
+  "verification": "known_arithmetic_rule"
+}

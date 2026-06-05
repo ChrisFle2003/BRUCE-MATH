@@ -1,0 +1,11 @@
+{
+  "formula_id": "MATH.ARITH.ADDITION.FORMULA.001",
+  "version": "1.0.0",
+  "expression": "a + b",
+  "variables": {
+    "a": "erster Summand",
+    "b": "zweiter Summand"
+  },
+  "status": "active",
+  "verification": "known_arithmetic_rule"
+}

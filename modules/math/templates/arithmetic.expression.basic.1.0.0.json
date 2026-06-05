@@ -1,0 +1,13 @@
+{
+  "template_id": "TPL.MATH.EXPRESSION.BASIC.001",
+  "version": "1.0.0",
+  "language": "de",
+  "subject": "math",
+  "topic": "expression",
+  "slots": [
+    "expression",
+    "result"
+  ],
+  "text": "{expression} ergibt {result}.",
+  "status": "active"
+}

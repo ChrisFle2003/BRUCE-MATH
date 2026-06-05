@@ -1,0 +1,7 @@
+{
+  "sequence": [5, 10, 15, 20, 25, 30],
+  "options": {
+    "next_values": 3,
+    "max_patterns": 10
+  }
+}

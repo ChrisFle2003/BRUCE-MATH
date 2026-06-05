@@ -1,0 +1,11 @@
+{
+  "formula_id": "MATH.ARITH.MULTIPLICATION.FORMULA.001",
+  "version": "1.0.0",
+  "expression": "a * b",
+  "variables": {
+    "a": "erster Faktor",
+    "b": "zweiter Faktor"
+  },
+  "status": "active",
+  "verification": "known_arithmetic_rule"
+}

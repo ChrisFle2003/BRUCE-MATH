@@ -1,0 +1,10 @@
+{
+  "formula_id": "MATH.ARITH.EXPRESSION.FORMULA.001",
+  "version": "1.0.0",
+  "expression": "no_eval_infix_arithmetic",
+  "variables": {
+    "expression": "infix ausdruck mit +,-,*,/ und klammern"
+  },
+  "status": "active",
+  "verification": "deterministic_parser"
+}

@@ -1,0 +1,11 @@
+{
+  "formula_id": "MATH.ARITH.DIVISION.FORMULA.001",
+  "version": "1.0.0",
+  "expression": "a / b",
+  "variables": {
+    "a": "Dividend",
+    "b": "Divisor"
+  },
+  "status": "active",
+  "verification": "known_arithmetic_rule"
+}

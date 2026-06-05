@@ -1,0 +1,28 @@
+{
+  "id": "MATH.ARITH.DIVISION.001",
+  "version": "1.0.0",
+  "subject": "math",
+  "topic": "division",
+  "language": "de",
+  "hierarchy_id": "school.math.arithmetic.division",
+  "patterns": [
+    "geteilt durch",
+    "dividiere",
+    "/"
+  ],
+  "slots": [
+    "a",
+    "b"
+  ],
+  "operation": "divide",
+  "tool_required": "calculator",
+  "template_id": "TPL.MATH.DIVISION.BASIC.001",
+  "template_id_by_language": {
+    "de": "TPL.MATH.DIVISION.BASIC.001",
+    "en": "TPL.MATH.DIVISION.BASIC.EN.001"
+  },
+  "formula_id": "MATH.ARITH.DIVISION.FORMULA.001",
+  "formula_version": "1.0.0",
+  "status": "active",
+  "verification": "exact"
+}

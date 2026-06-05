@@ -1,0 +1,28 @@
+{
+  "id": "MATH.ARITH.MULTIPLICATION.001",
+  "version": "1.0.0",
+  "subject": "math",
+  "topic": "multiplication",
+  "language": "de",
+  "hierarchy_id": "school.math.arithmetic.multiplication",
+  "patterns": [
+    "mal",
+    "multipliziere",
+    "*"
+  ],
+  "slots": [
+    "a",
+    "b"
+  ],
+  "operation": "multiply",
+  "tool_required": "calculator",
+  "template_id": "TPL.MATH.MULTIPLICATION.BASIC.001",
+  "template_id_by_language": {
+    "de": "TPL.MATH.MULTIPLICATION.BASIC.001",
+    "en": "TPL.MATH.MULTIPLICATION.BASIC.EN.001"
+  },
+  "formula_id": "MATH.ARITH.MULTIPLICATION.FORMULA.001",
+  "formula_version": "1.0.0",
+  "status": "active",
+  "verification": "exact"
+}

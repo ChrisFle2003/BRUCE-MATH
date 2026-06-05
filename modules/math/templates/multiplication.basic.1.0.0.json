@@ -1,0 +1,14 @@
+{
+  "template_id": "TPL.MATH.MULTIPLICATION.BASIC.001",
+  "version": "1.0.0",
+  "language": "de",
+  "subject": "math",
+  "topic": "multiplication",
+  "slots": [
+    "a",
+    "b",
+    "result"
+  ],
+  "text": "{a} mal {b} ergibt {result}.",
+  "status": "active"
+}

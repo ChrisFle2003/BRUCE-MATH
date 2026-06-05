@@ -1,0 +1,14 @@
+{
+  "template_id": "TPL.MATH.ADDITION.BASIC.EN.001",
+  "version": "1.0.0",
+  "language": "en",
+  "subject": "math",
+  "topic": "addition",
+  "slots": [
+    "a",
+    "b",
+    "result"
+  ],
+  "text": "{a} plus {b} equals {result}.",
+  "status": "active"
+}

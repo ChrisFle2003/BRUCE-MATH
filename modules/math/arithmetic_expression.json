@@ -1,0 +1,31 @@
+{
+  "id": "MATH.ARITH.EXPRESSION.001",
+  "version": "1.0.0",
+  "subject": "math",
+  "topic": "expression",
+  "language": "de",
+  "hierarchy_id": "school.math.arithmetic.expression",
+  "patterns": [
+    "(",
+    ")",
+    "+",
+    "-",
+    "*",
+    "/"
+  ],
+  "slots": [
+    "expression"
+  ],
+  "operation": "expression_eval",
+  "tool_required": "calculator",
+  "template_id": "TPL.MATH.EXPRESSION.BASIC.001",
+  "template_id_by_language": {
+    "de": "TPL.MATH.EXPRESSION.BASIC.001",
+    "en": "TPL.MATH.EXPRESSION.BASIC.EN.001"
+  },
+  "formula_id": "MATH.ARITH.EXPRESSION.FORMULA.001",
+  "formula_version": "1.0.0",
+  "status": "active",
+  "verification": "exact",
+  "priority": 1
+}

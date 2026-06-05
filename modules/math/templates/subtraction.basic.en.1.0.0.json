@@ -1,0 +1,14 @@
+{
+  "template_id": "TPL.MATH.SUBTRACTION.BASIC.EN.001",
+  "version": "1.0.0",
+  "language": "en",
+  "subject": "math",
+  "topic": "subtraction",
+  "slots": [
+    "a",
+    "b",
+    "result"
+  ],
+  "text": "{a} minus {b} equals {result}.",
+  "status": "active"
+}
