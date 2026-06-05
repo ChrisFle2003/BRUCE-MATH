@@ -1,5 +1,39 @@
 # Release Notes
 
+## BRUCE-CORE 0.1.2 (2026-06-05)
+
+### Ziel dieser Version
+
+Deterministisches Core-Hardening fuer Trace/Error/Rational/Linear inkl. neuer Test- und Benchmark-Abdeckung.
+
+### Aenderungen
+
+- Rational Arithmetic erweitert:
+  - exakte Potenzen `^` (eng begrenzt)
+  - exakte Wurzeln `sqrt(...)`, `root(..., degree)` (eng begrenzt)
+  - deterministische Fehlercodes fuer Power/Root-Grenzen
+  - keine Approximationen als Exact-Claim
+- Trace-Haertung:
+  - kanonische Trace-Felder fuer neue Rational-Pfade
+  - `proof_steps` und `component_versions` in Rational-/Linear-Traces
+  - Safe-Shutdown-Claim-Scope im Core explizit als `no_claim_safe_shutdown`
+- Linear-Haertung:
+  - konsistente `trace_meta`/`canonical_trace` auch fuer Split-/Extract-Pfade
+  - sichere Ablehnung nichtlinearer Inputs bleibt erhalten
+- Benchmark-Erweiterung:
+  - neuer Rational+Linear-Hardening-Benchmark mit Case-Records inkl. `trace_id` und Laufzeit
+- Architektur-Hardening:
+  - CLI modularisiert (`bruce/cli/*`), `bruce/__main__.py` als duenner Einstieg
+  - MCP modularisiert (`bruce/mcp/*`) bei kompatibler Public API (`bruce/mcp_adapter.py`)
+  - Solver intern modularisiert: Parser-/Scope-Logik aus `linear_equation.py` und `quadratic_equation.py` in dedizierte Parser-Module ausgelagert
+  - Solver Trace-/Error-Logik intern modularisiert: dedizierte `linear_equation_trace.py` und `quadratic_equation_trace.py`
+  - oeffentliche Input-Pfade defensiver (`BruceCore.process` und Runtime `solver_options`-Validierung)
+  - direkte CLI-Unit-Tests ohne Subprozess fuer stabile Kernpfade (`tests/test_cli_modes.py`)
+
+### Qualitaet
+
+- `python3 -m pytest -q` gruen.
+
 ## BRUCE-CORE 0.1.1 (2026-06-01)
 
 ### Ziel dieser Version

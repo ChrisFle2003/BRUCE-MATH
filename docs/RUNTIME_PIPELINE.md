@@ -23,6 +23,17 @@ Rueckgabe:
 - `trace.safe_shutdown_reason = RUNTIME_PIPELINE_INVALID_INPUT`
 - kein Adapter-/Solver-Aufruf
 
+Nicht-Objekt-`solver_options` fuehrt ebenfalls nicht zum Crash.
+
+Rueckgabe:
+
+- `status = safe_shutdown`
+- `trace.failed_at = solver_options_validation`
+- `trace.safe_shutdown_reason = RUNTIME_PIPELINE_INVALID_OPTIONS`
+- `trace.error.code = RUNTIME_PIPELINE_INVALID_OPTIONS`
+- `trace.claim_scope = no_claim_safe_shutdown`
+- `trace.verification.status = not_reached`
+
 ## Solver-Optionen
 
 `solver_options` wird bis in den Solver durchgereicht:

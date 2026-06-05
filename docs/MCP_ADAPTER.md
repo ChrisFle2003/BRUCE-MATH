@@ -24,9 +24,17 @@ Codex, GPT oder Ollama duerfen Nutzersprache verstehen, bereinigen und in eine
 BRUCE-kompatible Anfrage umformen. Sie duerfen keine mathematische Wahrheit
 festlegen.
 
-Der Adapter in `bruce/mcp_adapter.py` ruft fuer Rechenaufgaben weiterhin
-`BruceCore.process(...)` auf. Ergebnis, Status und Trace kommen ausschliesslich
-von BRUCE.
+Die MCP-Schicht ist intern aufgeteilt:
+
+- `bruce/mcp/tools.py` enthaelt die Tool-Handler
+- `bruce/mcp/schemas.py` enthaelt strikte Payload-Validierung
+- `bruce/mcp/trace_access.py` enthaelt Trace-Lookup/Sanitizing und invalid_request-Safe-Shutdown
+- `bruce/mcp/adapter.py` exportiert die stabile Public API
+- `bruce/mcp_adapter.py` bleibt als Rueckwaertskompatibilitaets-Wrapper erhalten
+
+Alle Rechenpfade rufen weiterhin BRUCE-Solver auf (`BruceCore.process(...)`,
+Rational/Linear/Quadratic-Module). Ergebnis, Status und Trace kommen
+ausschliesslich von BRUCE.
 
 ## Input Normalizer
 
@@ -191,6 +199,12 @@ aber keinen trace-losen Fehler mehr. Stattdessen enthalten sie:
 - `trace.failed_at: "payload_validation"`
 - `trace.safe_shutdown_reason: "MCP_INVALID_REQUEST"`
 - `trace.error.code` und `trace.error.message`
+
+Der kanonische Fehlertrace enthaelt zusaetzlich:
+
+- `trace.claim_scope = no_claim_safe_shutdown`
+- `trace.verification.status = not_reached`
+- `trace.result = null`
 
 ### `bruce_get_trace`
 

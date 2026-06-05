@@ -58,7 +58,8 @@ Jede Antwort wird als reproduzierbarer, auditierbarer Verarbeitungspfad gespeich
 - Tool-Ausfuehrung inkl. Ergebnis (falls verwendet)
 - finale Ausgabe oder sicherer Abbruchtext
 - bei Fehlern: `failed_at`, `safe_shutdown_reason`, `error.code`, `error.message`
-- bei begrenzten Claims: `claim_scope`, `verification`
+- bei begrenzten Claims: `claim_scope`, `verification`, konkrete `steps`/`proof_steps`
+- Versionsfelder der beteiligten Komponenten (z. B. `component_versions`)
 
 Format `trace_id`:
 
@@ -113,6 +114,9 @@ Aktuell nutzen `trace_meta`:
 
 - `sequence_pattern`
 - `algebra_simplifier`
+- `rational_arithmetic`
+- `linear_equation_mvp` (inkl. `split`/`extract`)
+- `linear_equation_solver_mvp`
 - CLI `--sequence` JSON-Ausgaben, inklusive Parsefehlern
 - CLI `--simplify` JSON-Ausgaben
 
@@ -121,6 +125,23 @@ Aktuell nutzen `trace_meta`:
 - Traces sind unveraenderlich zu behandeln.
 - Jeder Trace muss auf konkrete Versionen verweisen.
 - Fehlerfaelle duerfen keine Felder still auslassen; stattdessen Fehlerstatus setzen.
+- Safe Shutdown im kanonischen Trace muss `status: "safe_shutdown"` setzen.
+- Bei Safe Shutdown gilt: `result = null`, `verification.status = not_reached`, `claim_scope = no_claim_safe_shutdown`.
+
+## Interne Helper
+
+Der einheitliche kanonische Vertrag wird zentral in `bruce/trace_schema.py`
+bereitgestellt:
+
+- `successful_trace(...)`
+- `safe_shutdown_trace(...)`
+- `error_trace(...)`
+- `verification_trace(...)`
+- `mode_trace(...)`
+- `build_trace_meta(...)` (kompatibler Wrapper fuer Legacy-`trace_meta`-Pfade)
+
+Damit bleiben Erfolgs-/Fehlerfelder ueber CLI, Runtime und MCP konsistent,
+ohne Feldabweichungen zwischen Pfaden.
 
 ## Fehlerobjekt (empfohlen)
 
@@ -155,6 +176,8 @@ Der Trace-Vertrag gilt fuer:
 - MCP-Validierungsfehler als Safe-Shutdown-Trace
 - Rewrite-/Simplifier-Pfade mit `rule_id` und `rule_version` in Trace-Schritten
 - Known-Solution-Optimizer mit kanonischem Trace und Safe-Shutdown-Trace bei Validierungsfehlern
+- Rational-Arithmetic inkl. exakter Potenzen und exakter Wurzeln mit `proof_steps`
+- Lineare Gleichungen inkl. Solver-/Extract-/Split-Pfaden mit kanonischem `trace_meta`
 
 Geloeste Migrationsfragen:
 

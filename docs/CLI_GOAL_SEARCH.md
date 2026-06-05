@@ -1,5 +1,16 @@
 # CLI_GOAL_SEARCH
 
+## Interne CLI-Struktur
+
+Die CLI ist in `bruce/cli/` aufgeteilt:
+
+- `args.py`: Parseraufbau, lokalisierte Texte, Konfliktpruefung
+- `modes.py`: deterministischer Modus-Dispatch
+- `renderers.py`: Textausgabe je Modus
+- `trace_io.py`: Trace-Persistenz fuer mode-spezifische Ergebnisobjekte
+
+`bruce/__main__.py` ist nur noch ein duenner Einstiegspunkt.
+
 ## Aktivierung
 
 Goal Search ist explizit und separat vom klassischen Pfad:

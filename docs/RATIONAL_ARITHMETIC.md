@@ -2,115 +2,106 @@
 
 ## Zweck
 
-`bruce/rational_arithmetic.py` stellt einen kleinen, deterministischen Modus fuer exakte Bruchrechnung bereit. Der Modus nutzt `fractions.Fraction`, verwendet den bestehenden Tokenizer und die bestehende RPN-Konvertierung aus `bruce/calculator.py`, und wertet nur den unterstuetzten Arithmetic-Scope aus.
+`bruce/rational_arithmetic.py` stellt einen deterministischen Modus fuer exakte Bruchrechnung bereit. Der Modus nutzt `fractions.Fraction`, arbeitet ohne `eval`, ohne CAS und liefert nur nachvollziehbare Claims mit kanonischem Trace.
 
 ## Unterstuetzter Scope
 
-- Ganzzahlen, z. B. `1`, `-2`, `0`
-- Brueche, z. B. `1/2`, `-3/4`, `10/5`
-- Dezimalzahlen als exakte Dezimalbrueche, z. B. `0.1 + 0.2 -> 3/10`
-- Operatoren: `+`, `-`, `*`, `/`
+- Ganzzahlen, Brueche und Dezimalzahlen als exakte Fractions
+- Wissenschaftliche Notation, soweit numerisch eindeutig
+- Operatoren: `+`, `-`, `*`, `/`, `^`
 - Klammern
 - Unary `+` und Unary `-`
-- Wissenschaftliche Notation, soweit der bestehende Tokenizer sie akzeptiert, z. B. `1e-3`
+- Exakte Wurzeln:
+  - `sqrt(rational)`
+  - `root(rational, integer_degree)`
 
-## Nicht Unterstuetzter Scope
+## Potenzen (eng begrenzt)
 
-- Variablen und Symbole wie `x`
-- Gleichungen mit `=`
-- Funktionen wie `sin`, `cos`, `log`
-- Wurzeln
-- Potenzen wie `2^3`
-- Symbolische Algebra
-- Gleichungsloesung
-- CAS-Funktionen
+Potenzen werden nur exact und sicher geclaimt, wenn:
 
-## CLI
+- Basis ist rational (`Fraction`)
+- Exponent ist ganzzahlig
+- Negative Exponenten nur bei Basis `!= 0`
+- Ergebnis bleibt exakte `Fraction`
+- Harte Limits greifen gegen zu grosse Exponenten/Resultate
 
-Textausgabe:
+Deterministische Fehlercodes:
 
-```bash
-python3 -m bruce "1/2 + 1/3" --exact
-```
+- `POWER_UNSUPPORTED`
+- `POWER_EXPONENT_UNSUPPORTED`
+- `POWER_RESULT_TOO_LARGE`
 
-Alias:
+## Wurzeln (eng begrenzt)
 
-```bash
-python3 -m bruce "0.1 + 0.2" --rational
-```
+Wurzeln werden nur exact und sicher geclaimt, wenn:
 
-JSON-Ausgabe:
-
-```bash
-python3 -m bruce "1/2 + 1/3" --exact --output-format json
-```
-
-## Beispiel-JSON
-
-```json
-{
-  "status": "solved",
-  "mode": "rational_arithmetic",
-  "input": "1/2 + 1/3",
-  "normalized_input": "1/2 + 1/3",
-  "result": {
-    "type": "rational",
-    "numerator": 5,
-    "denominator": 6,
-    "text": "5/6"
-  },
-  "trace": [
-    {"step": "tokenize", "status": "ok", "token_count": 5},
-    {"step": "to_rpn", "status": "ok", "token_count": 5},
-    {"step": "evaluate_rational", "status": "ok"},
-    {"step": "normalize_result", "status": "ok"}
-  ],
-  "verification": {
-    "status": "exact_fraction_arithmetic"
-  },
-  "claim_scope": "exact_rational_arithmetic_mvp"
-}
-```
-
-Die vollstaendige JSON-Ausgabe enthaelt zusaetzlich `trace_meta` und `canonical_trace` fuer append-only Trace-Persistenz.
-
-## Trace Und Claim Scope
-
-Bei Erfolg gilt:
-
-```text
-claim_scope = exact_rational_arithmetic_mvp
-verification.status = exact_fraction_arithmetic
-```
-
-Der Claim beschraenkt sich auf exakte Bruchrechnung innerhalb des dokumentierten Operatorscopes. Er behauptet keine symbolische Vereinfachung, keine Gleichungsloesung und keine CAS-Faehigkeit.
-
-## Sicherheitsverhalten
-
-Unsupported oder ungueltige Eingaben fuehren zu Safe Shutdown:
-
-- `status` ist `invalid_input` oder `unsupported_expression`
-- `result` ist `null`
-- `verification.status` ist `not_reached`
-- `claim_scope` ist `no_claim_safe_shutdown`
-- `error.code` und `trace_meta.error.code` dokumentieren den Grund
+- Degree ist ganzzahlig im dokumentierten Bereich
+- Zaehler und Nenner perfekte `n`-te Potenzen sind
+- Ergebnis exakt rational ist
 
 Beispiele:
 
-- `1 / 0` -> `DIVISION_BY_ZERO`
-- `x + 1/2` -> `UNSUPPORTED_EXPRESSION`
-- leere Eingabe -> `EMPTY_EXPRESSION`
+- `sqrt(4)` -> `2`
+- `sqrt(4/9)` -> `2/3`
+- `root(8,3)` -> `2`
+- `sqrt(2)` -> kein Claim (`ROOT_NOT_EXACT`)
+- `sqrt(-1)` -> kein Claim (`ROOT_NEGATIVE_UNSUPPORTED`)
+
+Deterministische Fehlercodes:
+
+- `ROOT_UNSUPPORTED`
+- `ROOT_NOT_EXACT`
+- `ROOT_DEGREE_UNSUPPORTED`
+- `ROOT_NEGATIVE_UNSUPPORTED`
+
+## Nicht-Scope
+
+- Variablen und Symbole wie `x`
+- Gleichungen mit `=`
+- Trigonometrie/Log-Funktionen
+- Approximationen als exakte Claims
+- Symbolische Algebra / CAS
+
+## Trace und Claim Scope
+
+Erfolg:
+
+- `status = solved`
+- `claim_scope = exact_rational_arithmetic_mvp`
+- `verification.status = exact_fraction_arithmetic`
+- `proof_steps` enthalten konkrete Rechenschritte
+
+Safe Shutdown:
+
+- `trace_meta.status = safe_shutdown`
+- `result = null`
+- `verification.status = not_reached`
+- `claim_scope = no_claim_safe_shutdown`
+- `failed_at`, `safe_shutdown_reason`, `error.code`, `error.message` sind gesetzt
+
+## CLI
+
+Text:
+
+```bash
+python3 -m bruce "1/2 + 1/3" --exact
+python3 -m bruce "2^-3" --exact
+python3 -m bruce "root(8,3)" --exact
+```
+
+JSON:
+
+```bash
+python3 -m bruce "sqrt(4/9)" --exact --output-format json
+python3 -m bruce "sqrt(2)" --exact --output-format json
+```
 
 ## MCP
 
-MCP meldet Rational Arithmetic in `bruce_capabilities()` und stellt `bruce_solve_rational_expression` bereit. Das Tool delegiert direkt an `evaluate_rational_expression(...)` und erhaelt die strukturierte Resultatform inklusive `trace` und `trace_meta`.
+MCP meldet Rational Arithmetic in `bruce_capabilities()` und stellt `bruce_solve_rational_expression` bereit.
 
-## Bekannte Grenzen
+## Sicherheitsverhalten
 
-- Keine Potenzen.
-- Keine Wurzeln.
-- Keine Funktionen.
-- Keine Variablen.
-- Keine Gleichungen.
-- Keine symbolische Algebra.
-- Der Modus wertet nur reine numerische rationale Ausdruecke aus.
+Unsupported oder unsichere Eingaben fuehren zu Safe Shutdown statt Raten.
+
+No Trace -> No Claim.

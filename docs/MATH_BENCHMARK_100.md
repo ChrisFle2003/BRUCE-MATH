@@ -29,3 +29,11 @@ Ausfuehrung:
 ```bash
 python3 -m unittest tests.test_math_benchmark_100
 ```
+
+Ergaenzender Core-Haertungsbenchmark fuer Rational/Power/Root/Linear/Safe-Shutdown:
+
+```bash
+python3 -m unittest tests.test_rational_linear_benchmark -v
+```
+
+Details siehe [RATIONAL_LINEAR_BENCHMARK](RATIONAL_LINEAR_BENCHMARK.md).

@@ -15,6 +15,9 @@ Dieses Repository enthaelt einen lauffaehigen deterministischen MVP:
 
 - BRUCE-Core (`bruce/core.py`) mit deterministischer Mathe-Pipeline
 - `bruce/core.py` bleibt zentraler Orchestrator; interne Logik ist kontrolliert in Teilmodule ausgelagert
+- CLI ist in `bruce/cli/` modularisiert (`args.py`, `modes.py`, `renderers.py`, `trace_io.py`)
+- MCP ist in `bruce/mcp/` modularisiert (`tools.py`, `schemas.py`, `trace_access.py`, `adapter.py`)
+- `bruce/mcp_adapter.py` bleibt als kompatibler Re-Export fuer bestehende Imports erhalten
 - CLI (`python3 -m bruce`) mit lokalisierter Hilfe/Fehlerausgabe
 - JSON-Module, Templates und Formeln unter `modules/`
 - Safe Shutdown bei unklaren oder unsicheren Faellen
@@ -132,6 +135,9 @@ python3 -m bruce "What is .5 + .25?"
 
 ```bash
 python3 -m bruce "1/2 + 1/3" --exact
+python3 -m bruce "2^-3" --exact
+python3 -m bruce "sqrt(4/9)" --exact
+python3 -m bruce "root(8,3)" --exact
 ```
 
 Siehe [RATIONAL_ARITHMETIC](docs/RATIONAL_ARITHMETIC.md) fuer Scope, JSON-Ausgabe und Trace-Vertrag.
@@ -181,6 +187,33 @@ Hinweis:
 - Explizite Spezialmodi wie `--goal-search`, `--sequence` und `--simplify` persistieren kanonische Traces ebenfalls append-only.
 - JSON-Ausgaben enthalten `persisted_trace_path`; Textausgaben zeigen eine `[trace] ...` Zeile.
 - Historische Komponenten mit `trace` als Schrittliste behalten diese Liste; der kanonische Wrapper steht in `trace_meta` und `canonical_trace`, die alte Liste zusaetzlich in `legacy_trace`.
+
+## Defensive Public API
+
+- `BruceCore.process(...)` behandelt Nicht-String-Eingaben defensiv und liefert `safe_shutdown` mit `error.code = INVALID_INPUT`.
+- `process_goal_search_text(...)` behandelt:
+  - Nicht-String-Input als `RUNTIME_PIPELINE_INVALID_INPUT`
+  - Nicht-Objekt in `solver_options` als `RUNTIME_PIPELINE_INVALID_OPTIONS`
+- MCP-Tools validieren Payloads strikt. Bei Formfehlern:
+  - Antwortstatus `invalid_request`
+  - kanonischer Trace mit `status = safe_shutdown` und `error.code = MCP_INVALID_REQUEST`
+
+## Bewusst Nicht Im Scope
+
+- kein freier CAS-Solver
+- kein `eval`
+- keine LLM-Entscheidungslogik im Core/MCP-Layer
+- keine Netzwerk-, DB- oder Cloud-Abhaengigkeiten
+- keine mathematischen Claims ohne Verification
+
+## Solver-Integration (künftig)
+
+Neue Solver werden nur mit diesem Vertrag aufgenommen:
+
+1. enger, dokumentierter Scope und explizite Ablehnungsfaelle
+2. deterministische Verification vor Erfolgs-Claims
+3. kanonischer Trace pro Pfad (`trace` oder `trace_meta`/`canonical_trace`)
+4. Safe Shutdown statt Raten bei Unsicherheit
 
 Optional mit Trace-Datei:
 
