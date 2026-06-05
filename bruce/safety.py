@@ -71,7 +71,9 @@ def apply_safe_shutdown(
     trace["status"] = "safe_shutdown"
     trace["failed_at"] = failed_at
     trace["safe_shutdown_reason"] = error_code
+    trace["result"] = None
     trace["verification"] = {"status": "not_reached"}
+    trace["claim_scope"] = "no_claim_safe_shutdown"
     localized = localized_reason(error_code=error_code, language=language, default_reason=reason)
     trace["error"]["message"] = localized
     output = safe_shutdown_template(language=language).format(reason=localized)

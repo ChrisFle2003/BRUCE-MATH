@@ -56,11 +56,58 @@ class TestRationalArithmetic(unittest.TestCase):
     def test_double_unary_minus_fraction(self) -> None:
         self.assertSolved("--1/2", "1/2")
 
-    def test_power_is_unsupported(self) -> None:
-        result = evaluate_rational_expression("2^3")
+    def test_power_integer_exponent(self) -> None:
+        self.assertSolved("2^3", "8")
+
+    def test_power_fraction_base(self) -> None:
+        self.assertSolved("(1/2)^2", "1/4")
+
+    def test_power_negative_exponent(self) -> None:
+        self.assertSolved("2^-3", "1/8")
+
+    def test_zero_negative_power_is_rejected(self) -> None:
+        result = evaluate_rational_expression("0^-1")
+        self.assertEqual(result["status"], "invalid_input")
+        self.assertIsNone(result["result"])
+        self.assertEqual(result["error"]["code"], "DIVISION_BY_ZERO")
+        self.assertSafeShutdownTrace(result, "DIVISION_BY_ZERO")
+
+    def test_power_exponent_limit_is_rejected(self) -> None:
+        result = evaluate_rational_expression("2^1000")
         self.assertEqual(result["status"], "unsupported_expression")
         self.assertIsNone(result["result"])
-        self.assertEqual(result["error"]["code"], "UNSUPPORTED_EXPRESSION")
+        self.assertEqual(result["error"]["code"], "POWER_RESULT_TOO_LARGE")
+        self.assertSafeShutdownTrace(result, "POWER_RESULT_TOO_LARGE")
+
+    def test_sqrt_integer_exact(self) -> None:
+        self.assertSolved("sqrt(4)", "2")
+
+    def test_sqrt_fraction_exact(self) -> None:
+        self.assertSolved("sqrt(4/9)", "2/3")
+
+    def test_root_exact(self) -> None:
+        self.assertSolved("root(8,3)", "2")
+
+    def test_sqrt_not_exact_is_rejected(self) -> None:
+        result = evaluate_rational_expression("sqrt(2)")
+        self.assertEqual(result["status"], "unsupported_expression")
+        self.assertIsNone(result["result"])
+        self.assertEqual(result["error"]["code"], "ROOT_NOT_EXACT")
+        self.assertSafeShutdownTrace(result, "ROOT_NOT_EXACT")
+
+    def test_sqrt_negative_is_rejected(self) -> None:
+        result = evaluate_rational_expression("sqrt(-1)")
+        self.assertEqual(result["status"], "unsupported_expression")
+        self.assertIsNone(result["result"])
+        self.assertEqual(result["error"]["code"], "ROOT_NEGATIVE_UNSUPPORTED")
+        self.assertSafeShutdownTrace(result, "ROOT_NEGATIVE_UNSUPPORTED")
+
+    def test_root_degree_non_integer_is_rejected(self) -> None:
+        result = evaluate_rational_expression("root(8,3/2)")
+        self.assertEqual(result["status"], "unsupported_expression")
+        self.assertIsNone(result["result"])
+        self.assertEqual(result["error"]["code"], "ROOT_DEGREE_UNSUPPORTED")
+        self.assertSafeShutdownTrace(result, "ROOT_DEGREE_UNSUPPORTED")
 
     def test_double_slash_safe_shutdown(self) -> None:
         result = evaluate_rational_expression("1//2")
@@ -89,6 +136,54 @@ class TestRationalArithmetic(unittest.TestCase):
         self.assertIsNone(result["result"])
         self.assertEqual(result["error"]["code"], "EMPTY_EXPRESSION")
 
+    def test_trace_required_fields_on_success(self) -> None:
+        result = evaluate_rational_expression("sqrt(4/9)")
+        self.assertEqual(result["status"], "solved")
+        trace = result["trace_meta"]
+        for field in [
+            "trace_id",
+            "timestamp",
+            "trace_schema_version",
+            "pipeline",
+            "mode",
+            "status",
+            "input",
+            "normalized_input",
+            "claim_scope",
+            "verification",
+            "steps",
+            "component_versions",
+            "proof_steps",
+        ]:
+            self.assertIn(field, trace)
+        self.assertEqual(trace["status"], "solved")
+        self.assertEqual(trace["verification"]["status"], "exact_fraction_arithmetic")
+
+    def test_trace_required_fields_on_safe_shutdown(self) -> None:
+        result = evaluate_rational_expression("sqrt(2)")
+        trace = result["trace_meta"]
+        for field in [
+            "trace_id",
+            "timestamp",
+            "trace_schema_version",
+            "pipeline",
+            "mode",
+            "status",
+            "input",
+            "normalized_input",
+            "claim_scope",
+            "verification",
+            "failed_at",
+            "safe_shutdown_reason",
+            "error",
+            "result",
+        ]:
+            self.assertIn(field, trace)
+        self.assertEqual(trace["status"], "safe_shutdown")
+        self.assertEqual(trace["claim_scope"], "no_claim_safe_shutdown")
+        self.assertEqual(trace["verification"]["status"], "not_reached")
+        self.assertIsNone(trace["result"])
+
     def test_cli_exact_text_output(self) -> None:
         result = _run_cli(["1/2 + 1/3", "--exact"])
         self.assertEqual(result.returncode, 0, msg=result.stderr)
@@ -115,7 +210,34 @@ class TestRationalArithmetic(unittest.TestCase):
             self.assertEqual(data["status"], "solved")
             self.assertEqual(data["result"]["text"], "3/10")
             self.assertEqual(data["trace_meta"]["pipeline"], "rational_arithmetic")
-            self.assertTrue(Path(data["persisted_trace_path"]).exists())
+            persisted = Path(data["persisted_trace_path"])
+            self.assertTrue(persisted.exists())
+            persisted_trace = json.loads(persisted.read_text(encoding="utf-8"))
+            self.assertEqual(persisted_trace["trace_id"], data["trace_meta"]["trace_id"])
+            self.assertEqual(persisted_trace["status"], data["trace_meta"]["status"])
+            self.assertEqual(persisted_trace["trace_schema_version"], data["trace_meta"]["trace_schema_version"])
+
+    def test_cli_rational_power_json_output(self) -> None:
+        result = _run_cli(["2^-3", "--exact", "--output-format", "json"])
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["status"], "solved")
+        self.assertEqual(data["result"]["text"], "1/8")
+
+    def test_cli_rational_root_json_output(self) -> None:
+        result = _run_cli(["root(8,3)", "--exact", "--output-format", "json"])
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["status"], "solved")
+        self.assertEqual(data["result"]["text"], "2")
+
+    def test_cli_rational_root_not_exact_json_output(self) -> None:
+        result = _run_cli(["sqrt(2)", "--exact", "--output-format", "json"])
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["status"], "unsupported_expression")
+        self.assertEqual(data["error"]["code"], "ROOT_NOT_EXACT")
+        self.assertEqual(data["claim_scope"], "no_claim_safe_shutdown")
 
     def assertSolved(self, expression: str, expected_text: str) -> None:
         result = evaluate_rational_expression(expression)
@@ -127,6 +249,19 @@ class TestRationalArithmetic(unittest.TestCase):
             [step["step"] for step in result["trace"]],
             ["tokenize", "to_rpn", "evaluate_rational", "normalize_result"],
         )
+        self.assertIn("proof_steps", result)
+        self.assertIn("component_versions", result)
+        self.assertIs(result["canonical_trace"], result["trace_meta"])
+
+    def assertSafeShutdownTrace(self, result: dict, expected_code: str) -> None:
+        trace = result["trace_meta"]
+        self.assertEqual(trace["status"], "safe_shutdown")
+        self.assertEqual(trace["failed_at"], "evaluate_rational")
+        self.assertEqual(trace["safe_shutdown_reason"], expected_code)
+        self.assertEqual(trace["error"]["code"], expected_code)
+        self.assertEqual(trace["verification"]["status"], "not_reached")
+        self.assertEqual(trace["claim_scope"], "no_claim_safe_shutdown")
+        self.assertIsNone(trace["result"])
 
 
 def _run_cli(args: list[str]) -> subprocess.CompletedProcess[str]:

@@ -6,7 +6,7 @@ from fractions import Fraction
 from math import gcd
 from typing import Any
 
-from .trace_logger import build_trace_meta
+from .trace_schema import build_trace_meta
 from .versioning import get_core_component_versions
 
 SEQUENCE_PATTERN_ERROR_CODES = {

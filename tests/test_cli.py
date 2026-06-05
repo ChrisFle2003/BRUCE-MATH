@@ -372,6 +372,12 @@ class TestBruceCLI(unittest.TestCase):
         self.assertIn("additive_identity_right@v1", result.stdout)
         self.assertIn("multiplicative_identity_right@v1", result.stdout)
 
+    def test_cli_simplify_query_shorthand_output(self) -> None:
+        result = _run_cli(["x + 0", "--simplify"])
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("BRUCE Algebra Simplifier", result.stdout)
+        self.assertIn("After: x", result.stdout)
+
     def test_cli_simplify_json_output(self) -> None:
         with TemporaryDirectory() as tmp:
             trace_root = Path(tmp) / "traces"

@@ -62,6 +62,9 @@ class TestLinearEquationPreview(unittest.TestCase):
         self.assertEqual(result["rhs"], "7")
         self.assertEqual(result["claim_scope"], "linear_equation_split_mvp")
         self.assertTrue(result["trace"])
+        self.assertIn("trace_meta", result)
+        self.assertIn("canonical_trace", result)
+        self.assertIs(result["trace_meta"], result["canonical_trace"])
 
     def test_maybe_extract_linear_terms_extracts_linear_form(self) -> None:
         result = maybe_extract_linear_terms("2*x + 3")
@@ -71,6 +74,9 @@ class TestLinearEquationPreview(unittest.TestCase):
         self.assertEqual(result["verification"]["status"], "linear_form_extracted")
         self.assertEqual(result["claim_scope"], "linear_form_extraction_mvp")
         self.assertTrue(result["trace"])
+        self.assertIn("trace_meta", result)
+        self.assertIn("canonical_trace", result)
+        self.assertIs(result["trace_meta"], result["canonical_trace"])
 
     def test_maybe_extract_linear_terms_normalizes_implicit_coefficient(self) -> None:
         result = maybe_extract_linear_terms("2x + 3")
@@ -235,6 +241,18 @@ class TestLinearEquationPreview(unittest.TestCase):
     def test_solve_rejects_function(self) -> None:
         self.assertSolveError("sin(x) = 0", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_FUNCTION")
 
+    def test_solve_rejects_sqrt_function(self) -> None:
+        self.assertSolveError("sqrt(x) = 2", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_FUNCTION")
+
+    def test_solve_rejects_exponential_variable(self) -> None:
+        self.assertSolveError("2^x = 8", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_POWER")
+
+    def test_solve_rejects_other_variable_example(self) -> None:
+        self.assertSolveError("y + 1 = 2", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_VARIABLE")
+
+    def test_solve_rejects_fraction_with_variable_denominator(self) -> None:
+        self.assertSolveError("1/(x + 1) = 2", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_DIVISION_BY_VARIABLE")
+
     def test_solve_rejects_division_by_variable(self) -> None:
         self.assertSolveError("1/x = 2", "unsupported_expression", "LINEAR_EQUATION_UNSUPPORTED_DIVISION_BY_VARIABLE")
 
@@ -326,6 +344,7 @@ class TestLinearEquationPreview(unittest.TestCase):
         self.assertEqual(result["claim_scope"], "no_claim_safe_shutdown")
         self.assertTrue(result["trace"])
         self.assertIn("trace_meta", result)
+        self.assertIn("canonical_trace", result)
 
 
 if __name__ == "__main__":

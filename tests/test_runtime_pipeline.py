@@ -24,6 +24,15 @@ class TestRuntimePipeline(unittest.TestCase):
         self.assertEqual(result["trace"]["failed_at"], "input_validation")
         self.assertEqual(result["trace"]["safe_shutdown_reason"], "RUNTIME_PIPELINE_INVALID_INPUT")
 
+    def test_invalid_solver_options_type_safe_shutdown(self) -> None:
+        result = process_goal_search_text("rechne von 1 bis 15", solver_options=["bad"])  # type: ignore[arg-type]
+        self.assertEqual(result["status"], "safe_shutdown")
+        self.assertEqual(result["trace"]["failed_at"], "solver_options_validation")
+        self.assertEqual(result["trace"]["safe_shutdown_reason"], "RUNTIME_PIPELINE_INVALID_OPTIONS")
+        self.assertEqual(result["trace"]["error"]["code"], "RUNTIME_PIPELINE_INVALID_OPTIONS")
+        self.assertEqual(result["trace"]["verification"]["status"], "not_reached")
+        self.assertEqual(result["trace"]["claim_scope"], "no_claim_safe_shutdown")
+
     def test_success_goal_search_pipeline(self) -> None:
         result = process_goal_search_text("rechne von 1 bis 15")
         self.assertEqual(result["status"], "success")

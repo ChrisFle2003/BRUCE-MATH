@@ -58,8 +58,19 @@ class BruceCore:
             raise ValueError("decimal_style must be 'dot', 'comma', or 'auto'")
         self.decimal_style = decimal_style
 
-    def process(self, user_input: str) -> ProcessResult:
-        trace = self._base_trace(user_input)
+    def process(self, user_input: Any) -> ProcessResult:
+        trace = self._base_trace(user_input if isinstance(user_input, str) else user_input)
+        if not isinstance(user_input, str):
+            trace["normalized_input"] = ""
+            language_hint = "de"
+            return self._safe_shutdown(
+                trace=trace,
+                error_code=ERROR_CODES["INVALID_INPUT"],
+                reason="Eingabe muss Text sein.",
+                language=language_hint,
+                failed_at="input_validation",
+            )
+
         clean_input = user_input.strip()
         trace["normalized_input"] = normalize_math_input(clean_input) if clean_input else ""
         language_hint = detect_language_hint(clean_input)

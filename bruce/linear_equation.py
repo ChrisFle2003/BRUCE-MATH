@@ -1,52 +1,34 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from fractions import Fraction
-import re
 from typing import Any
 
 from .algebra_simplifier import simplify_expression
+from .linear_equation_parser import LinearForm
+from .linear_equation_parser import LinearParseError as _LinearParseError
+from .linear_equation_parser import LinearSideParser as _LinearSideParser
+from .linear_equation_parser import check_linear_side_scope as _check_linear_side_scope
+from .linear_equation_parser import check_unsupported_function as _check_unsupported_function
+from .linear_equation_parser import check_unsupported_scope as _check_unsupported_scope
+from .linear_equation_parser import check_variable_scope as _check_variable_scope
+from .linear_equation_parser import normalize_input as _normalize_input
+from .linear_equation_parser import prepare_linear_side_for_parser as _prepare_linear_side_for_parser
+from .linear_equation_parser import split_normalized_equation as _split_normalized_equation
+from .linear_equation_parser import tokenize_linear_side as _tokenize_linear_side
+from .linear_equation_trace import CLAIM_SCOPE_EXTRACTED
+from .linear_equation_trace import CLAIM_SCOPE_RECOGNIZED
+from .linear_equation_trace import CLAIM_SCOPE_SOLVED
+from .linear_equation_trace import COMPONENT_VERSIONS
+from .linear_equation_trace import MODE
+from .linear_equation_trace import SOLVER_MODE
+from .linear_equation_trace import attach_solver_trace_meta as _attach_solver_trace_meta
+from .linear_equation_trace import error_result as _error_result
+from .linear_equation_trace import linear_terms_error as _linear_terms_error
+from .linear_equation_trace import prefix_trace as _prefix_trace
+from .linear_equation_trace import solver_error as _solver_error
+from .linear_equation_trace import solver_error_from_result as _solver_error_from_result
 from .rational_arithmetic import rational_to_string
-from .trace_logger import build_trace_meta
-
-
-MODE = "linear_equation_mvp"
-SOLVER_MODE = "linear_equation_solver_mvp"
-CLAIM_SCOPE_RECOGNIZED = "linear_equation_recognition_mvp"
-CLAIM_SCOPE_EXTRACTED = "linear_form_extraction_mvp"
-CLAIM_SCOPE_SOLVED = "linear_equation_solver_mvp"
-CLAIM_SCOPE_SAFE_SHUTDOWN = "no_claim_safe_shutdown"
-
-ERROR_MESSAGES = {
-    "LINEAR_EQUATION_EMPTY_INPUT": "linear equation input is empty",
-    "LINEAR_EQUATION_MISSING_EQUALS": "linear equation input must contain exactly one equals sign",
-    "LINEAR_EQUATION_MULTIPLE_EQUALS": "linear equation input contains more than one equals sign",
-    "LINEAR_EQUATION_EMPTY_SIDE": "linear equation input has an empty side",
-    "LINEAR_EQUATION_MISSING_VARIABLE": "linear equation input must contain variable x",
-    "LINEAR_EQUATION_UNSUPPORTED_VARIABLE": "only variable x is supported in the linear equation MVP",
-    "LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_TERM": "nonlinear terms are outside the linear equation MVP scope",
-    "LINEAR_EQUATION_UNSUPPORTED_FUNCTION": "functions are outside the linear equation MVP scope",
-    "LINEAR_EQUATION_UNSUPPORTED_POWER": "powers are outside the linear equation MVP scope",
-    "LINEAR_EQUATION_NOT_IMPLEMENTED": "linear term extraction is not implemented",
-    "LINEAR_EQUATION_SOLVER_VERIFICATION_FAILED": "linear equation solution verification failed",
-    "LINEAR_EQUATION_UNSUPPORTED_DIVISION_BY_VARIABLE": "division by a variable expression is outside the linear equation MVP scope",
-    "LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_MULTIPLICATION": "nonlinear multiplication is outside the linear equation MVP scope",
-    "LINEAR_EQUATION_DIVISION_BY_ZERO": "division by zero is not allowed",
-    "LINEAR_EQUATION_PARSE_ERROR": "linear equation expression could not be parsed",
-    "LINEAR_EQUATION_UNSUPPORTED_TOKEN": "linear equation expression contains an unsupported token",
-    "LINEAR_EQUATION_UNSUPPORTED_PARENTHESES": "parentheses are unsupported in this linear equation expression",
-}
-
-_UNSUPPORTED_FUNCTION_PATTERN = re.compile(r"\b(?:sin|cos|tan|log|sqrt)\s*\(", re.IGNORECASE)
-_UNSUPPORTED_VARIABLE_PATTERN = re.compile(r"[a-wyzA-WYZ]")
-_NUMBER_PATTERN = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
-
-
-@dataclass(frozen=True)
-class LinearForm:
-    coefficient: Fraction
-    constant: Fraction
-
+from .trace_schema import build_trace_meta
 
 def detect_linear_equation(expression: str) -> dict[str, Any]:
     trace: list[dict[str, Any]] = []
@@ -228,7 +210,7 @@ def split_equation(expression: str) -> dict[str, Any]:
             rhs=rhs,
         )
     trace.append({"step": "split_equation", "status": "ok"})
-    return {
+    result = {
         "status": "recognized",
         "mode": MODE,
         "input": expression,
@@ -239,6 +221,23 @@ def split_equation(expression: str) -> dict[str, Any]:
         "verification": {"status": "split_not_solved"},
         "claim_scope": "linear_equation_split_mvp",
     }
+    trace_meta = build_trace_meta(
+        pipeline=MODE,
+        mode=MODE,
+        status="recognized",
+        user_input=expression,
+        normalized_input=normalized_input,
+        steps=trace,
+        output=None,
+        result=None,
+        verification=result["verification"],
+        claim_scope=result["claim_scope"],
+        extra={"lhs": lhs, "rhs": rhs, "component_versions": list(COMPONENT_VERSIONS)},
+    )
+    result["trace_meta"] = trace_meta
+    result["canonical_trace"] = trace_meta
+    result["component_versions"] = list(COMPONENT_VERSIONS)
+    return result
 
 
 def maybe_extract_linear_terms(expression: str) -> dict[str, Any]:
@@ -328,7 +327,7 @@ def extract_linear_terms(expression: str) -> dict[str, Any]:
             failed_at="parse_linear_side",
         )
 
-    return {
+    result = {
         "status": "extracted",
         "mode": MODE,
         "input": expression,
@@ -342,6 +341,31 @@ def extract_linear_terms(expression: str) -> dict[str, Any]:
         "verification": {"status": "linear_form_extracted"},
         "claim_scope": CLAIM_SCOPE_EXTRACTED,
     }
+    trace_meta = build_trace_meta(
+        pipeline=MODE,
+        mode=MODE,
+        status="success",
+        user_input=expression,
+        normalized_input=normalized_input,
+        steps=trace,
+        output=result["canonical_form"],
+        result={
+            "coefficient": result["coefficient"],
+            "constant": result["constant"],
+            "canonical_form": result["canonical_form"],
+        },
+        verification=result["verification"],
+        claim_scope=CLAIM_SCOPE_EXTRACTED,
+        extra={
+            "prepared_input": prepared_input,
+            "simplified_input": simplified_input,
+            "component_versions": list(COMPONENT_VERSIONS),
+        },
+    )
+    result["trace_meta"] = trace_meta
+    result["canonical_trace"] = trace_meta
+    result["component_versions"] = list(COMPONENT_VERSIONS)
+    return result
 
 
 def solve_linear_equation(expression: str) -> dict[str, Any]:
@@ -566,211 +590,6 @@ def solve_linear_equation(expression: str) -> dict[str, Any]:
     return _attach_solver_trace_meta(result)
 
 
-class _LinearParseError(ValueError):
-    def __init__(self, code: str, unsupported: bool = False):
-        super().__init__(ERROR_MESSAGES.get(code, code))
-        self.code = code
-        self.unsupported = unsupported
-
-
-class _LinearSideParser:
-    def __init__(self, tokens: list[str]) -> None:
-        self.tokens = tokens
-        self.pos = 0
-
-    def parse(self) -> LinearForm:
-        if not self.tokens:
-            raise _LinearParseError("LINEAR_EQUATION_PARSE_ERROR")
-        form = self._parse_expression()
-        if self.pos != len(self.tokens):
-            raise _LinearParseError("LINEAR_EQUATION_PARSE_ERROR")
-        return form
-
-    def _parse_expression(self) -> LinearForm:
-        form = self._parse_term()
-        while self._peek() in {"+", "-"}:
-            op = self._consume()
-            right = self._parse_term()
-            form = _add_forms(form, right) if op == "+" else _sub_forms(form, right)
-        return form
-
-    def _parse_term(self) -> LinearForm:
-        form = self._parse_factor()
-        while self._peek() in {"*", "/"}:
-            op = self._consume()
-            right = self._parse_factor()
-            if op == "*":
-                form = _mul_forms(form, right)
-            else:
-                form = _div_forms(form, right)
-        return form
-
-    def _parse_factor(self) -> LinearForm:
-        token = self._peek()
-        if token in {"+", "-"}:
-            op = self._consume()
-            form = self._parse_factor()
-            return form if op == "+" else _neg_form(form)
-        if token == "(":
-            self._consume()
-            form = self._parse_expression()
-            if self._peek() != ")":
-                raise _LinearParseError("LINEAR_EQUATION_PARSE_ERROR")
-            self._consume()
-            return form
-        if token == "x":
-            self._consume()
-            return LinearForm(Fraction(1), Fraction(0))
-        if token is not None and _NUMBER_PATTERN.fullmatch(token):
-            self._consume()
-            return LinearForm(Fraction(0), Fraction(token))
-        raise _LinearParseError("LINEAR_EQUATION_PARSE_ERROR")
-
-    def _peek(self) -> str | None:
-        if self.pos >= len(self.tokens):
-            return None
-        return self.tokens[self.pos]
-
-    def _consume(self) -> str:
-        token = self.tokens[self.pos]
-        self.pos += 1
-        return token
-
-
-def _tokenize_linear_side(expression: str) -> list[str]:
-    compact = expression.replace(" ", "")
-    tokens: list[str] = []
-    pos = 0
-    while pos < len(compact):
-        ch = compact[pos]
-        if ch in "+-*/()":
-            tokens.append(ch)
-            pos += 1
-            continue
-        if ch == "x":
-            tokens.append(ch)
-            pos += 1
-            continue
-        match = _NUMBER_PATTERN.match(compact, pos)
-        if match:
-            tokens.append(match.group(0))
-            pos = match.end()
-            continue
-        raise _LinearParseError("LINEAR_EQUATION_UNSUPPORTED_TOKEN", unsupported=True)
-    return tokens
-
-
-def _prepare_linear_side_for_parser(expression: str) -> tuple[str, list[str]]:
-    prepared = expression.replace(" ", "")
-    steps: list[str] = []
-
-    with_number_variable = re.sub(rf"({_NUMBER_PATTERN.pattern})(?=x\b)", r"\1*", prepared)
-    if with_number_variable != prepared:
-        steps.append("implicit_number_variable_multiplication")
-        prepared = with_number_variable
-
-    with_number_parenthesis = re.sub(rf"({_NUMBER_PATTERN.pattern})(?=\()", r"\1*", prepared)
-    if with_number_parenthesis != prepared:
-        steps.append("implicit_number_parenthesis_multiplication")
-        prepared = with_number_parenthesis
-
-    with_parenthesis_next = re.sub(r"\)(?=(?:x\b|\d|\.|\())", ")*", prepared)
-    if with_parenthesis_next != prepared:
-        steps.append("implicit_parenthesis_multiplication")
-        prepared = with_parenthesis_next
-
-    with_variable_parenthesis = re.sub(r"\bx(?=\()", "x*", prepared)
-    if with_variable_parenthesis != prepared:
-        steps.append("implicit_variable_parenthesis_multiplication")
-        prepared = with_variable_parenthesis
-
-    return prepared, steps
-
-
-def _add_forms(a: LinearForm, b: LinearForm) -> LinearForm:
-    return LinearForm(a.coefficient + b.coefficient, a.constant + b.constant)
-
-
-def _sub_forms(a: LinearForm, b: LinearForm) -> LinearForm:
-    return LinearForm(a.coefficient - b.coefficient, a.constant - b.constant)
-
-
-def _neg_form(form: LinearForm) -> LinearForm:
-    return LinearForm(-form.coefficient, -form.constant)
-
-
-def _mul_forms(a: LinearForm, b: LinearForm) -> LinearForm:
-    if a.coefficient != 0 and b.coefficient != 0:
-        raise _LinearParseError("LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_MULTIPLICATION", unsupported=True)
-    if a.coefficient == 0:
-        return LinearForm(b.coefficient * a.constant, b.constant * a.constant)
-    return LinearForm(a.coefficient * b.constant, a.constant * b.constant)
-
-
-def _div_forms(a: LinearForm, b: LinearForm) -> LinearForm:
-    if b.coefficient != 0:
-        raise _LinearParseError("LINEAR_EQUATION_UNSUPPORTED_DIVISION_BY_VARIABLE", unsupported=True)
-    if b.constant == 0:
-        raise _LinearParseError("LINEAR_EQUATION_DIVISION_BY_ZERO")
-    return LinearForm(a.coefficient / b.constant, a.constant / b.constant)
-
-
-def _normalize_input(expression: str) -> str:
-    normalized = expression.strip().lower()
-    normalized = re.sub(r"(?<=\d),(?=\d)", ".", normalized)
-    normalized = re.sub(r"\s+", " ", normalized)
-    return normalized
-
-
-def _split_normalized_equation(normalized_input: str) -> tuple[str, str]:
-    lhs, rhs = normalized_input.split("=", 1)
-    return lhs.strip(), rhs.strip()
-
-
-def _check_variable_scope(normalized_input: str) -> str | None:
-    if "x" not in normalized_input:
-        if _UNSUPPORTED_VARIABLE_PATTERN.search(normalized_input):
-            return "LINEAR_EQUATION_UNSUPPORTED_VARIABLE"
-        return "LINEAR_EQUATION_MISSING_VARIABLE"
-    if _UNSUPPORTED_VARIABLE_PATTERN.search(normalized_input):
-        return "LINEAR_EQUATION_UNSUPPORTED_VARIABLE"
-    return None
-
-
-def _check_unsupported_scope(normalized_input: str) -> str | None:
-    function_error = _check_unsupported_function(normalized_input)
-    if function_error is not None:
-        return function_error
-    if "^" in normalized_input or "**" in normalized_input:
-        return "LINEAR_EQUATION_UNSUPPORTED_POWER"
-    compact = normalized_input.replace(" ", "")
-    if re.search(r"x\s*\*\s*x", normalized_input) or "x*x" in compact:
-        return "LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_TERM"
-    if re.search(r"\bx{2,}\b", compact):
-        return "LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_TERM"
-    return None
-
-
-def _check_unsupported_function(normalized_input: str) -> str | None:
-    if _UNSUPPORTED_FUNCTION_PATTERN.search(normalized_input):
-        return "LINEAR_EQUATION_UNSUPPORTED_FUNCTION"
-    return None
-
-
-def _check_linear_side_scope(normalized_input: str) -> str | None:
-    function_error = _check_unsupported_function(normalized_input)
-    if function_error is not None:
-        return function_error
-    if _UNSUPPORTED_VARIABLE_PATTERN.search(normalized_input):
-        return "LINEAR_EQUATION_UNSUPPORTED_VARIABLE"
-    if "^" in normalized_input or "**" in normalized_input:
-        return "LINEAR_EQUATION_UNSUPPORTED_POWER"
-    compact = normalized_input.replace(" ", "")
-    if "x*x" in compact:
-        return "LINEAR_EQUATION_UNSUPPORTED_NONLINEAR_TERM"
-    return None
-
-
 def _rational_payload(value: Fraction) -> dict[str, Any]:
     return {
         "type": "rational",
@@ -830,48 +649,6 @@ def _linear_form_with_zero_coefficient_text(form: LinearForm) -> str:
     return f"{text} {sign} {rational_to_string(abs(constant))}"
 
 
-def _prefix_trace(raw_trace: Any, prefix: str) -> list[dict[str, Any]]:
-    if not isinstance(raw_trace, list):
-        return []
-    prefixed: list[dict[str, Any]] = []
-    for item in raw_trace:
-        if not isinstance(item, dict):
-            continue
-        copied = dict(item)
-        step = copied.get("step")
-        copied["step"] = f"{prefix}.{step}" if isinstance(step, str) else prefix
-        prefixed.append(copied)
-    return prefixed
-
-
-def _attach_solver_trace_meta(result: dict[str, Any]) -> dict[str, Any]:
-    trace_meta = build_trace_meta(
-        pipeline=SOLVER_MODE,
-        mode=SOLVER_MODE,
-        status=str(result.get("status")),
-        user_input=result.get("input"),
-        normalized_input=result.get("normalized_input"),
-        steps=result.get("trace") if isinstance(result.get("trace"), list) else [],
-        output=(result.get("result") or {}).get("text") if isinstance(result.get("result"), dict) else None,
-        result=result.get("result"),
-        verification=result.get("verification"),
-        claim_scope=str(result.get("claim_scope")),
-        extra={
-            "prepared_text": result.get("prepared_text"),
-            "simplified_text": result.get("simplified_text"),
-            "canonical_text": result.get("canonical_text"),
-            "lhs": result.get("lhs"),
-            "rhs": result.get("rhs"),
-            "normal_form": result.get("normal_form"),
-            "variable": result.get("variable"),
-            "proof_steps": result.get("proof_steps"),
-        },
-    )
-    result["trace_meta"] = trace_meta
-    result["canonical_trace"] = trace_meta
-    return result
-
-
 def _equation_text(lhs: str, rhs: str) -> str:
     return f"{lhs} = {rhs}"
 
@@ -918,166 +695,3 @@ def _build_linear_proof_base(
     )
     proof_steps.append({"step": "move_variable_terms", "result": normal_form_text})
     return proof_steps
-
-
-def _solver_error_from_result(
-    input_text: Any,
-    result: dict[str, Any],
-    trace: list[dict[str, Any]],
-    *,
-    normalized_input: str | None = None,
-    lhs: str | None = None,
-    rhs: str | None = None,
-) -> dict[str, Any]:
-    error = result.get("error") if isinstance(result.get("error"), dict) else {}
-    code = str(error.get("code") or "LINEAR_EQUATION_PARSE_ERROR")
-    result_lhs = result.get("lhs")
-    result_rhs = result.get("rhs")
-    return _solver_error(
-        input_text,
-        normalized_input or str(result.get("normalized_input") or ""),
-        trace,
-        code=code,
-        failed_at="solve_linear_equation",
-        status=str(result.get("status") or "invalid_input"),
-        lhs=lhs or (result_lhs if isinstance(result_lhs, str) else None),
-        rhs=rhs or (result_rhs if isinstance(result_rhs, str) else None),
-    )
-
-
-def _solver_error(
-    input_text: Any,
-    normalized_input: str,
-    trace: list[dict[str, Any]],
-    *,
-    code: str,
-    failed_at: str,
-    status: str = "invalid_input",
-    lhs: str | None = None,
-    rhs: str | None = None,
-) -> dict[str, Any]:
-    message = ERROR_MESSAGES.get(code, code)
-    trace_meta = build_trace_meta(
-        pipeline=SOLVER_MODE,
-        mode=SOLVER_MODE,
-        status="safe_shutdown",
-        user_input=input_text,
-        normalized_input=normalized_input,
-        steps=trace,
-        output=None,
-        result=None,
-        verification={"status": "not_reached"},
-        failed_at=failed_at,
-        safe_shutdown_reason=code,
-        error_code=code,
-        error_message=message,
-        claim_scope=CLAIM_SCOPE_SAFE_SHUTDOWN,
-        extra={"lhs": lhs, "rhs": rhs, "variable": "x" if "x" in normalized_input else None},
-    )
-    return {
-        "status": status,
-        "mode": SOLVER_MODE,
-        "input": input_text,
-        "normalized_input": normalized_input,
-        "lhs": lhs,
-        "rhs": rhs,
-        "variable": "x" if "x" in normalized_input else None,
-        "normal_form": None,
-        "result": None,
-        "trace": trace,
-        "trace_meta": trace_meta,
-        "canonical_trace": trace_meta,
-        "verification": {"status": "not_reached"},
-        "claim_scope": CLAIM_SCOPE_SAFE_SHUTDOWN,
-        "error": {"code": code, "message": message},
-    }
-
-
-def _linear_terms_error(
-    input_text: Any,
-    normalized_input: str,
-    trace: list[dict[str, Any]],
-    *,
-    status: str,
-    code: str,
-    failed_at: str,
-) -> dict[str, Any]:
-    message = ERROR_MESSAGES.get(code, code)
-    return {
-        "status": status,
-        "mode": MODE,
-        "input": input_text,
-        "normalized_input": normalized_input,
-        "coefficient": None,
-        "constant": None,
-        "trace": trace,
-        "verification": {"status": "not_reached"},
-        "claim_scope": CLAIM_SCOPE_SAFE_SHUTDOWN,
-        "error": {"code": code, "message": message},
-        "trace_meta": build_trace_meta(
-            pipeline=MODE,
-            mode=MODE,
-            status="safe_shutdown",
-            user_input=input_text,
-            normalized_input=normalized_input,
-            steps=trace,
-            output=None,
-            result=None,
-            verification={"status": "not_reached"},
-            failed_at=failed_at,
-            safe_shutdown_reason=code,
-            error_code=code,
-            error_message=message,
-            claim_scope=CLAIM_SCOPE_SAFE_SHUTDOWN,
-        ),
-    }
-
-
-def _error_result(
-    input_text: Any,
-    normalized_input: str,
-    trace: list[dict[str, Any]],
-    *,
-    status: str,
-    code: str,
-    failed_at: str,
-    lhs: str | None = None,
-    rhs: str | None = None,
-) -> dict[str, Any]:
-    message = ERROR_MESSAGES.get(code, code)
-    trace_meta = build_trace_meta(
-        pipeline=MODE,
-        mode=MODE,
-        status="safe_shutdown",
-        user_input=input_text,
-        normalized_input=normalized_input,
-        steps=trace,
-        output=None,
-        result=None,
-        verification={"status": "not_reached"},
-        failed_at=failed_at,
-        safe_shutdown_reason=code,
-        error_code=code,
-        error_message=message,
-        claim_scope=CLAIM_SCOPE_SAFE_SHUTDOWN,
-        extra={"lhs": lhs, "rhs": rhs, "variable": None},
-    )
-    return {
-        "status": status,
-        "mode": MODE,
-        "input": input_text,
-        "normalized_input": normalized_input,
-        "lhs": lhs,
-        "rhs": rhs,
-        "variable": None,
-        "result": None,
-        "trace": trace,
-        "trace_meta": trace_meta,
-        "canonical_trace": trace_meta,
-        "verification": {"status": "not_reached"},
-        "claim_scope": CLAIM_SCOPE_SAFE_SHUTDOWN,
-        "error": {
-            "code": code,
-            "message": message,
-        },
-    }

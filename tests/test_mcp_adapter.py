@@ -44,7 +44,8 @@ class TestBruceMCPAdapter(unittest.TestCase):
         self.assertEqual(result["rational_arithmetic"]["mode"], "rational_arithmetic")
         self.assertEqual(result["rational_arithmetic"]["cli_flags"], ["--exact", "--rational"])
         self.assertEqual(result["rational_arithmetic"]["claim_scope"], "exact_rational_arithmetic_mvp")
-        self.assertEqual(result["rational_arithmetic"]["supported_operators"], ["+", "-", "*", "/"])
+        self.assertEqual(result["rational_arithmetic"]["supported_operators"], ["+", "-", "*", "/", "^"])
+        self.assertEqual(result["rational_arithmetic"]["supported_functions"], ["sqrt", "root"])
         self.assertTrue(result["rational_arithmetic"]["exact_decimal_support"])
         self.assertEqual(result["linear_equation_preview"]["mode"], "linear_equation_mvp")
         self.assertEqual(result["linear_equation_preview"]["status"], "preview")
@@ -225,6 +226,22 @@ class TestBruceMCPAdapter(unittest.TestCase):
         self.assertEqual(result["status"], "invalid_request")
         self.assertIn("expression must be a non-empty string", result["errors"])
         self.assertEqual(result["trace"]["status"], "safe_shutdown")
+
+    def test_solve_rational_expression_supports_power_and_root(self) -> None:
+        power_result = bruce_solve_rational_expression({"expression": "2^-3", "persist_trace": False})
+        self.assertEqual(power_result["status"], "solved")
+        self.assertEqual(power_result["result"]["text"], "1/8")
+        self.assertEqual(power_result["trace_meta"]["pipeline"], "rational_arithmetic")
+
+        root_result = bruce_solve_rational_expression({"expression": "root(8,3)", "persist_trace": False})
+        self.assertEqual(root_result["status"], "solved")
+        self.assertEqual(root_result["result"]["text"], "2")
+
+    def test_solve_rational_expression_rejects_non_exact_root(self) -> None:
+        result = bruce_solve_rational_expression({"expression": "sqrt(2)", "persist_trace": False})
+        self.assertEqual(result["status"], "unsupported_expression")
+        self.assertEqual(result["error"]["code"], "ROOT_NOT_EXACT")
+        self.assertEqual(result["claim_scope"], "no_claim_safe_shutdown")
 
     def test_preview_linear_equation_returns_trace_and_persists(self) -> None:
         with TemporaryDirectory() as tmp:

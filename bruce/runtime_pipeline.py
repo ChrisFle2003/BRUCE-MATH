@@ -1,11 +1,20 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from .goal_search_solver import solve_goal_search
 from .language_adapter import parse_to_task_spec
-from .trace_logger import generate_trace_id
+from .trace_schema import mode_trace, safe_shutdown_trace, verification_trace
+
+_GOAL_SEARCH_PIPELINE = "goal_search"
+_GOAL_SEARCH_MODE = "goal_search"
+_ALLOWED_SOLVER_OPTION_KEYS = {
+    "solution_policy",
+    "max_solutions",
+    "max_steps",
+    "max_visited_states",
+    "time_limit_seconds",
+}
 
 
 def process_goal_search_text(
@@ -13,25 +22,21 @@ def process_goal_search_text(
     solver_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not isinstance(text, str):
-        trace = {
-            "trace_id": generate_trace_id(),
-            "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "status": "safe_shutdown",
-            "input": text,
-            "normalized_input": "",
-            "pipeline": "goal_search",
-            "language_adapter": {},
-            "task_spec": None,
-            "task_spec_validation": None,
-            "goal_search_solver": None,
-            "failed_at": "input_validation",
-            "safe_shutdown_reason": "RUNTIME_PIPELINE_INVALID_INPUT",
-            "error": {
-                "code": "RUNTIME_PIPELINE_INVALID_INPUT",
-                "message": "Input must be a string.",
+        trace = safe_shutdown_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            user_input=text,
+            normalized_input="",
+            failed_at="input_validation",
+            reason="RUNTIME_PIPELINE_INVALID_INPUT",
+            message="Input must be a string.",
+            extra={
+                "language_adapter": {},
+                "task_spec": None,
+                "task_spec_validation": None,
+                "goal_search_solver": None,
             },
-            "claim_scope": "no_claim_safe_shutdown",
-        }
+        )
         return {
             "status": "safe_shutdown",
             "output": "BRUCE konnte diese Eingabe nicht sicher verarbeiten.",
@@ -41,25 +46,33 @@ def process_goal_search_text(
         }
 
     normalized_input = _normalize_input(text)
-    trace: dict[str, Any] = {
-        "trace_id": generate_trace_id(),
-        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "status": "processing",
-        "input": text,
-        "normalized_input": normalized_input,
-        "pipeline": "goal_search",
-        "language_adapter": {},
-        "task_spec": None,
-        "task_spec_validation": None,
-        "goal_search_solver": None,
-        "failed_at": None,
-        "safe_shutdown_reason": None,
-        "error": None,
-        "claim_scope": "goal_search_within_configured_limits",
-    }
+    normalized_solver_options, option_error = _normalize_solver_options_input(solver_options)
+    if option_error is not None:
+        trace = safe_shutdown_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            user_input=text,
+            normalized_input=normalized_input,
+            failed_at="solver_options_validation",
+            reason=option_error,
+            message="solver_options must be an object if provided.",
+            extra={
+                "language_adapter": {},
+                "task_spec": None,
+                "task_spec_validation": None,
+                "goal_search_solver": None,
+            },
+        )
+        return {
+            "status": "safe_shutdown",
+            "output": "BRUCE konnte diese Eingabe nicht sicher verarbeiten.",
+            "trace": trace,
+            "language_adapter_result": None,
+            "solver_result": None,
+        }
 
     adapter_result = parse_to_task_spec(text)
-    trace["language_adapter"] = {
+    language_adapter_trace = {
         "status": adapter_result.get("status"),
         "language": adapter_result.get("language"),
         "pattern_id": adapter_result.get("pattern_id"),
@@ -68,11 +81,22 @@ def process_goal_search_text(
     if adapter_result.get("status") == "no_match":
         reason = _first_error_code(adapter_result) or "LANGUAGE_ADAPTER_NO_MATCH"
         output = "BRUCE konnte diese Eingabe nicht sicher einer unterstuetzten Aufgabe zuordnen."
-        trace["status"] = "safe_shutdown"
-        trace["failed_at"] = "language_adapter"
-        trace["safe_shutdown_reason"] = reason
-        trace["error"] = {"code": reason, "message": reason}
-        trace["claim_scope"] = "no_claim_safe_shutdown"
+        trace = safe_shutdown_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            user_input=text,
+            normalized_input=normalized_input,
+            failed_at="language_adapter",
+            reason=reason,
+            message=reason,
+            output=output,
+            extra={
+                "language_adapter": language_adapter_trace,
+                "task_spec": None,
+                "task_spec_validation": None,
+                "goal_search_solver": None,
+            },
+        )
         return {
             "status": "safe_shutdown",
             "output": output,
@@ -85,13 +109,22 @@ def process_goal_search_text(
         validation = adapter_result.get("task_spec_validation")
         if isinstance(validation, dict) and validation.get("status") == "error":
             output = "BRUCE hat eine Aufgabe erkannt, aber die TaskSpec ist ungueltig."
-            trace["status"] = "safe_shutdown"
-            trace["task_spec"] = adapter_result.get("task_spec_candidate")
-            trace["task_spec_validation"] = validation
-            trace["failed_at"] = "task_spec_validation"
-            trace["safe_shutdown_reason"] = "TASK_SPEC_INVALID"
-            trace["error"] = {"code": "TASK_SPEC_INVALID", "message": "TaskSpec validation failed."}
-            trace["claim_scope"] = "no_claim_safe_shutdown"
+            trace = safe_shutdown_trace(
+                pipeline=_GOAL_SEARCH_PIPELINE,
+                mode=_GOAL_SEARCH_MODE,
+                user_input=text,
+                normalized_input=normalized_input,
+                failed_at="task_spec_validation",
+                reason="TASK_SPEC_INVALID",
+                message="TaskSpec validation failed.",
+                output=output,
+                extra={
+                    "language_adapter": language_adapter_trace,
+                    "task_spec": adapter_result.get("task_spec_candidate"),
+                    "task_spec_validation": validation,
+                    "goal_search_solver": None,
+                },
+            )
             return {
                 "status": "safe_shutdown",
                 "output": output,
@@ -102,11 +135,22 @@ def process_goal_search_text(
 
         reason = _first_error_code(adapter_result) or "GOAL_SEARCH_SOLVER_ERROR"
         output = "BRUCE konnte diese Eingabe nicht sicher verarbeiten."
-        trace["status"] = "safe_shutdown"
-        trace["failed_at"] = "language_adapter"
-        trace["safe_shutdown_reason"] = reason
-        trace["error"] = {"code": reason, "message": reason}
-        trace["claim_scope"] = "no_claim_safe_shutdown"
+        trace = safe_shutdown_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            user_input=text,
+            normalized_input=normalized_input,
+            failed_at="language_adapter",
+            reason=reason,
+            message=reason,
+            output=output,
+            extra={
+                "language_adapter": language_adapter_trace,
+                "task_spec": None,
+                "task_spec_validation": adapter_result.get("task_spec_validation"),
+                "goal_search_solver": None,
+            },
+        )
         return {
             "status": "safe_shutdown",
             "output": output,
@@ -116,15 +160,25 @@ def process_goal_search_text(
         }
 
     candidate = adapter_result.get("task_spec_candidate")
-    trace["task_spec"] = candidate
-    trace["task_spec_validation"] = adapter_result.get("task_spec_validation")
+    task_spec_validation = adapter_result.get("task_spec_validation")
     if not isinstance(candidate, dict):
         output = "BRUCE hat eine Aufgabe erkannt, aber die TaskSpec ist ungueltig."
-        trace["status"] = "safe_shutdown"
-        trace["failed_at"] = "task_spec_validation"
-        trace["safe_shutdown_reason"] = "TASK_SPEC_INVALID"
-        trace["error"] = {"code": "TASK_SPEC_INVALID", "message": "TaskSpec candidate missing or invalid."}
-        trace["claim_scope"] = "no_claim_safe_shutdown"
+        trace = safe_shutdown_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            user_input=text,
+            normalized_input=normalized_input,
+            failed_at="task_spec_validation",
+            reason="TASK_SPEC_INVALID",
+            message="TaskSpec candidate missing or invalid.",
+            output=output,
+            extra={
+                "language_adapter": language_adapter_trace,
+                "task_spec": candidate,
+                "task_spec_validation": task_spec_validation,
+                "goal_search_solver": None,
+            },
+        )
         return {
             "status": "safe_shutdown",
             "output": output,
@@ -133,8 +187,8 @@ def process_goal_search_text(
             "solver_result": None,
         }
 
-    solver_result = solve_goal_search(candidate, solver_options=solver_options)
-    trace["goal_search_solver"] = {
+    solver_result = solve_goal_search(candidate, solver_options=normalized_solver_options)
+    goal_search_solver_trace = {
         "status": solver_result.get("status"),
         "solution_policy": solver_result.get("solution_policy"),
         "result": solver_result.get("result"),
@@ -146,11 +200,27 @@ def process_goal_search_text(
     }
 
     solver_status = solver_result.get("status")
+    trace_extra = {
+        "language_adapter": language_adapter_trace,
+        "task_spec": candidate,
+        "task_spec_validation": task_spec_validation,
+        "goal_search_solver": goal_search_solver_trace,
+    }
+
     if solver_status == "success":
         output = _render_success_output(solver_result)
-        trace["status"] = "success"
-        trace["result"] = solver_result.get("result")
-        trace["verification"] = {"status": "solver_result_validated"}
+        trace = mode_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            status="success",
+            user_input=text,
+            normalized_input=normalized_input,
+            output=output,
+            result=solver_result.get("result"),
+            verification=verification_trace("solver_result_validated"),
+            claim_scope="goal_search_within_configured_limits",
+            extra=trace_extra,
+        )
         return {
             "status": "success",
             "output": output,
@@ -161,9 +231,18 @@ def process_goal_search_text(
 
     if solver_status == "not_found":
         output = "BRUCE hat innerhalb der gesetzten Grenzen keinen Rechenweg gefunden."
-        trace["status"] = "not_found"
-        trace["verification"] = {"status": "search_complete_within_limits"}
-        trace["claim_scope"] = "no_solution_within_configured_limits"
+        trace = mode_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            status="not_found",
+            user_input=text,
+            normalized_input=normalized_input,
+            output=output,
+            result=None,
+            verification=verification_trace("search_complete_within_limits"),
+            claim_scope="no_solution_within_configured_limits",
+            extra=trace_extra,
+        )
         return {
             "status": "not_found",
             "output": output,
@@ -174,9 +253,18 @@ def process_goal_search_text(
 
     if solver_status == "partial":
         output = _render_partial_output(solver_result)
-        trace["status"] = "partial"
-        trace["verification"] = {"status": "partial_due_to_limit"}
-        trace["claim_scope"] = "partial_results_within_configured_limits_only"
+        trace = mode_trace(
+            pipeline=_GOAL_SEARCH_PIPELINE,
+            mode=_GOAL_SEARCH_MODE,
+            status="partial",
+            user_input=text,
+            normalized_input=normalized_input,
+            output=output,
+            result=solver_result.get("result"),
+            verification=verification_trace("partial_due_to_limit"),
+            claim_scope="partial_results_within_configured_limits_only",
+            extra=trace_extra,
+        )
         return {
             "status": "partial",
             "output": output,
@@ -186,15 +274,24 @@ def process_goal_search_text(
         }
 
     output = "BRUCE hat eine Aufgabe erkannt, aber der Solver konnte sie nicht sicher verarbeiten."
-    trace["status"] = "safe_shutdown"
-    trace["failed_at"] = "goal_search_solver"
-    trace["safe_shutdown_reason"] = "GOAL_SEARCH_SOLVER_ERROR"
-    trace["error"] = {"code": "GOAL_SEARCH_SOLVER_ERROR", "message": "Goal-search solver failed."}
-    trace["claim_scope"] = "no_claim_safe_shutdown"
+    reason = "GOAL_SEARCH_SOLVER_ERROR"
+    failed_at = "goal_search_solver"
+    message = "Goal-search solver failed."
     if solver_result.get("reason") == "TASK_SPEC_INVALID":
-        trace["safe_shutdown_reason"] = "TASK_SPEC_INVALID"
-        trace["failed_at"] = "task_spec_validation"
-        trace["error"] = {"code": "TASK_SPEC_INVALID", "message": "TaskSpec validation failed."}
+        reason = "TASK_SPEC_INVALID"
+        failed_at = "task_spec_validation"
+        message = "TaskSpec validation failed."
+    trace = safe_shutdown_trace(
+        pipeline=_GOAL_SEARCH_PIPELINE,
+        mode=_GOAL_SEARCH_MODE,
+        user_input=text,
+        normalized_input=normalized_input,
+        failed_at=failed_at,
+        reason=reason,
+        message=message,
+        output=output,
+        extra=trace_extra,
+    )
     return {
         "status": "safe_shutdown",
         "output": output,
@@ -258,3 +355,16 @@ def _first_error_code(result: dict[str, Any]) -> str | None:
             if isinstance(code, str):
                 return code
     return None
+
+
+def _normalize_solver_options_input(solver_options: Any) -> tuple[dict[str, Any], str | None]:
+    if solver_options is None:
+        return {}, None
+    if not isinstance(solver_options, dict):
+        return {}, "RUNTIME_PIPELINE_INVALID_OPTIONS"
+
+    normalized: dict[str, Any] = {}
+    for key in _ALLOWED_SOLVER_OPTION_KEYS:
+        if key in solver_options:
+            normalized[key] = solver_options[key]
+    return normalized, None

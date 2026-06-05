@@ -7,7 +7,7 @@ from .rewrite_rules import (
     HARD_MAX_REWRITE_PASSES,
     analyze_rewrite_n_passes,
 )
-from .trace_logger import build_trace_meta
+from .trace_schema import build_trace_meta
 from .versioning import get_core_component_versions
 
 
